@@ -1,0 +1,7 @@
+# Logs produced at runtime
+*.log
+# Temp / test artifacts
+.tmp/
+probe-blank.log
+dwtest*.log
+cap-now.png
