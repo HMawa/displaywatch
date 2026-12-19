@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Parse + smoke (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse scripts and check UTF-8 BOM
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $failed = $false
+          foreach ($file in Get-ChildItem -Path . -Filter *.ps1 -File) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $failed = $true
+              Write-Host "SYNTAX FAIL: $($file.Name)"
+              $errors | ForEach-Object { Write-Host "  $($_.Message)" }
+            } else {
+              Write-Host "SYNTAX OK: $($file.Name)"
+            }
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+            if (-not $bom) {
+              $failed = $true
+              Write-Host "BOM MISSING: $($file.Name)"
+            }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Smoke run (3 s)
+        shell: powershell
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'displaywatch-ci.log'
+          .\displaywatch.ps1 -DurationSec 3 -IntervalMs 500 -GpuEverySec 30 -ScreenEveryMs 800 -OutFile $log
+          if (-not (Test-Path $log)) { throw 'displaywatch did not write a log file' }
+          $text = Get-Content $log -Raw -Encoding UTF8
+          if ($text -notmatch 'displaywatch v1\.0 starting') { throw 'log missing startup marker' }
+          Write-Host (($text -split "`r?`n" | Select-Object -First 8) -join "`n")
+
+      - name: Analyze smoke log
+        shell: powershell
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'displaywatch-ci.log'
+          .\analyze-log.ps1 -LogFile $log

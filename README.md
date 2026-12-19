@@ -1,5 +1,7 @@
 # displaywatch
 
+[![CI](https://github.com/HMawa/displaywatch/actions/workflows/ci.yml/badge.svg)](https://github.com/HMawa/displaywatch/actions/workflows/ci.yml)
+
 A lightweight Windows black-box recorder for intermittent screen flashes and brief blackouts.
 
 When your screen flashes black for a moment, you usually cannot tell whether the GPU driver,
